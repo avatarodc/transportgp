@@ -1,0 +1,11 @@
+{
+  "name": "transportgp",
+  "version": "1.0.0",
+  "description": "Agrégateur de Transporteurs – ISI M1 GL 2025-2026",
+  "scripts": {
+    "frontend": "cd frontend && npm run dev",
+    "backend": "cd backend && npm run dev",
+    "install:all": "cd frontend && npm install && cd ../backend && npm install",
+    "dev": "start cmd /k \"cd frontend && npm run dev\" && start cmd /k \"cd backend && npm run dev\""
+  }
+}
