@@ -21,12 +21,84 @@ export class AdminService {
         this.db.order.aggregate({ where: { status: 'delivered' }, _sum: { totalPrice: true } }),
       ]);
 
-    // groupBy n'est pas supporté dans $transaction — appel séparé
+    // groupBy n'est pas supporté dans $transaction — appels séparés
     const ordersByStatusRaw = await this.db.order.groupBy({
       by: ['status'],
       _count: { id: true },
       orderBy: { status: 'asc' },
     });
+
+    // Évolution sur les 6 derniers mois (commandes + revenus)
+    const sixMonthsAgo = new Date();
+    sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 5);
+    sixMonthsAgo.setDate(1);
+    sixMonthsAgo.setHours(0, 0, 0, 0);
+
+    const ordersLast6Months = await this.db.order.findMany({
+      where:  { createdAt: { gte: sixMonthsAgo } },
+      select: { createdAt: true, totalPrice: true, status: true },
+    });
+
+    // Regrouper par mois
+    const monthMap: Record<string, { orders: number; revenue: number }> = {};
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date();
+      d.setMonth(d.getMonth() - i);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      monthMap[key] = { orders: 0, revenue: 0 };
+    }
+    for (const o of ordersLast6Months) {
+      const key = `${o.createdAt.getFullYear()}-${String(o.createdAt.getMonth() + 1).padStart(2, '0')}`;
+      if (monthMap[key]) {
+        monthMap[key].orders++;
+        if (o.status === 'delivered') monthMap[key].revenue += o.totalPrice;
+      }
+    }
+    const monthlyStats = Object.entries(monthMap).map(([month, v]) => ({
+      month,
+      label: new Date(month + '-01').toLocaleDateString('fr-FR', { month: 'short', year: '2-digit' }),
+      orders:  v.orders,
+      revenue: v.revenue,
+    }));
+
+    // Top 5 transporteurs par nombre de commandes
+    const topTransportersRaw = await this.db.order.groupBy({
+      by: ['transporterId'],
+      _count: { id: true },
+      _sum:   { totalPrice: true },
+      orderBy: { _count: { id: 'desc' } },
+      take: 5,
+    });
+    const transporterIds = topTransportersRaw.map(t => t.transporterId).filter(Boolean) as number[];
+    const transporterNames = await this.db.transporter.findMany({
+      where:  { id: { in: transporterIds } },
+      select: { id: true, name: true, logo: true },
+    });
+    const topTransporters = topTransportersRaw.map(t => {
+      const info = transporterNames.find(n => n.id === t.transporterId);
+      return {
+        id:       t.transporterId,
+        name:     info?.name ?? '—',
+        logo:     info?.logo ?? '🚚',
+        orders:   t._count.id,
+        revenue:  t._sum.totalPrice ?? 0,
+      };
+    });
+
+    // 5 dernières commandes
+    const recentOrders = await this.db.order.findMany({
+      take:    5,
+      orderBy: { createdAt: 'desc' },
+      include: {
+        client:      { select: { name: true } },
+        transporter: { select: { name: true } },
+      },
+    });
+
+    // Nouveaux utilisateurs ce mois-ci
+    const startOfMonth = new Date();
+    startOfMonth.setDate(1); startOfMonth.setHours(0, 0, 0, 0);
+    const newUsersThisMonth = await this.db.user.count({ where: { createdAt: { gte: startOfMonth } } });
 
     return {
       totalUsers,
@@ -34,7 +106,20 @@ export class AdminService {
       totalTransporters,
       totalDestinations,
       totalRevenue: revenueAgg._sum.totalPrice ?? 0,
+      newUsersThisMonth,
       ordersByStatus: Object.fromEntries(ordersByStatusRaw.map(s => [s.status, s._count.id])),
+      monthlyStats,
+      topTransporters,
+      recentOrders: recentOrders.map(o => ({
+        id:               o.id,
+        client_name:      o.client?.name ?? '—',
+        transporter_name: o.transporter?.name ?? '—',
+        origin:           o.origin,
+        destination:      o.destination,
+        total_price:      o.totalPrice,
+        status:           o.status,
+        created_at:       o.createdAt.toISOString(),
+      })),
     };
   }
 

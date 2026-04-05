@@ -104,7 +104,7 @@ export class OrderService {
     return mapOrder((await this.findFull(orderId))!);
   }
 
-  async updateStatus(id: string, userId: number, data: UpdateStatusInput) {
+  async updateStatus(id: string, userId: number, data: UpdateStatusInput, userRole = 'client') {
     const existing = await this.db.order.findUnique({ where: { id } });
     if (!existing) throw new NotFoundError('Commande');
 
@@ -116,8 +116,15 @@ export class OrderService {
       );
     }
 
-    if (data.status === 'cancelled' && existing.clientId !== userId) {
-      throw new ForbiddenError('Seul le client peut annuler sa commande.');
+    if (userRole === 'admin') {
+      // L'admin peut tout faire
+    } else if (userRole === 'transporter') {
+      // Le transporteur gère les transitions opérationnelles (pas d'annulation)
+      if (data.status === 'cancelled') throw new ForbiddenError('Le transporteur ne peut pas annuler une commande.');
+    } else {
+      // Le client ne peut qu'annuler sa propre commande
+      if (data.status !== 'cancelled') throw new ForbiddenError("Action réservée à l'administrateur ou au transporteur.");
+      if (existing.clientId !== userId) throw new ForbiddenError('Seul le client peut annuler sa commande.');
     }
 
     await this.db.$transaction([
