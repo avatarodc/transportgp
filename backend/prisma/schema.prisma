@@ -35,6 +35,7 @@ model User {
   orders         Order[]
   appointments   Appointment[]
   refreshTokens  RefreshToken[]
+  transporter    Transporter?
 
   @@map("users")
 }
@@ -59,6 +60,7 @@ model RefreshToken {
 // ──────────────────────────────────────────────
 model Transporter {
   id           Int                      @id @default(autoincrement())
+  userId       Int?                     @unique @map("user_id")
   name         String                   @db.VarChar(100)
   logo         String                   @default("🚚") @db.VarChar(10)
   description  String?
@@ -73,6 +75,7 @@ model Transporter {
   maxWeight    Int                      @default(5000) @map("max_weight")
   vehicleTypes String[]                 @map("vehicle_types")
   createdAt    DateTime                 @default(now()) @map("created_at")
+  user         User?                    @relation(fields: [userId], references: [id], onDelete: SetNull)
   destinations TransporterDestination[]
   orders       Order[]
 
@@ -101,6 +104,9 @@ model Order {
   weight        Decimal         @db.Decimal(10, 2)
   totalPrice    Int             @map("total_price")
   status        String          @default("pending") @db.VarChar(30)
+  currentLat    Float?          @map("current_lat")
+  currentLng    Float?          @map("current_lng")
+  locationAt    DateTime?       @map("location_at")
   createdAt     DateTime        @default(now()) @map("created_at")
   updatedAt     DateTime        @default(now()) @updatedAt @map("updated_at")
   client        User?           @relation(fields: [clientId], references: [id], onDelete: SetNull)
@@ -116,6 +122,8 @@ model OrderTracking {
   orderId   String   @map("order_id") @db.VarChar(30)
   status    String   @db.VarChar(30)
   note      String?
+  latitude  Float?
+  longitude Float?
   createdAt DateTime @default(now()) @map("created_at")
   order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
 

@@ -28,7 +28,7 @@ const destinations = [
 
 const transporters = [
   {
-    name: 'DakarExpress', logo: '🚚',
+    name: 'DakarExpress', logo: '🚚', userEmail: 'dakarexpress@transportgp.sn',
     description: 'Transport rapide et fiable dans tout le Sénégal',
     rating: 4.8, reviewCount: 324, pricePerKg: 150, basePrice: 2000,
     deliveryTime: '24h', phone: '+221 77 123 45 67', email: 'contact@dakarexpress.sn',
@@ -36,7 +36,7 @@ const transporters = [
     destinations: ['Dakar', 'Thiès', 'Mbour', 'Rufisque', 'Pikine'],
   },
   {
-    name: 'SenégalFret', logo: '🏭',
+    name: 'SenégalFret', logo: '🏭', userEmail: 'senegafret@transportgp.sn',
     description: 'Spécialiste du fret lourd et des marchandises en vrac',
     rating: 4.5, reviewCount: 210, pricePerKg: 120, basePrice: 3500,
     deliveryTime: '48h', phone: '+221 76 234 56 78', email: 'info@senegafret.sn',
@@ -44,7 +44,7 @@ const transporters = [
     destinations: ['Dakar', 'Saint-Louis', 'Louga', 'Kaolack', 'Touba'],
   },
   {
-    name: 'ZiguTransport', logo: '🚐',
+    name: 'ZiguTransport', logo: '🚐', userEmail: 'zigutransport@transportgp.sn',
     description: 'Connexion Casamance – Dakar avec soin et ponctualité',
     rating: 4.6, reviewCount: 156, pricePerKg: 200, basePrice: 5000,
     deliveryTime: '72h', phone: '+221 78 345 67 89', email: 'contact@zigutransport.sn',
@@ -52,7 +52,7 @@ const transporters = [
     destinations: ['Ziguinchor', 'Kolda', 'Sédhiou', 'Dakar', 'Kaolack'],
   },
   {
-    name: 'NordLogistique', logo: '📦',
+    name: 'NordLogistique', logo: '📦', userEmail: 'nordlogistique@transportgp.sn',
     description: 'Transport professionnel dans le nord du Sénégal',
     rating: 4.3, reviewCount: 98, pricePerKg: 130, basePrice: 2800,
     deliveryTime: '36h', phone: '+221 70 456 78 90', email: 'nord@nlogistique.sn',
@@ -60,7 +60,7 @@ const transporters = [
     destinations: ['Saint-Louis', 'Louga', 'Matam', 'Thiès', 'Dakar'],
   },
   {
-    name: 'TambaFret', logo: '🛻',
+    name: 'TambaFret', logo: '🛻', userEmail: 'tambafret@transportgp.sn',
     description: 'Votre partenaire fiable pour la région Est',
     rating: 4.4, reviewCount: 134, pricePerKg: 175, basePrice: 4000,
     deliveryTime: '48h', phone: '+221 77 567 89 01', email: 'info@tambafret.sn',
@@ -68,7 +68,7 @@ const transporters = [
     destinations: ['Tambacounda', 'Kédougou', 'Kaffrine', 'Dakar', 'Kaolack'],
   },
   {
-    name: 'RapidoColis', logo: '⚡',
+    name: 'RapidoColis', logo: '⚡', userEmail: 'rapidocolis@transportgp.sn',
     description: 'Livraison express de colis et documents',
     rating: 4.9, reviewCount: 512, pricePerKg: 300, basePrice: 1500,
     deliveryTime: '6h', phone: '+221 76 678 90 12', email: 'express@rapidocolis.sn',
@@ -90,21 +90,28 @@ async function main(): Promise<void> {
   }
   console.log(`  ✓ ${destinations.length} destinations`);
 
-  // Transporters (delete all then recreate to avoid duplicates)
+  // Transporters — créer un compte user pour chaque transporteur
+  const transporterPassword = await bcrypt.hash('Transport2024!', 10);
   await prisma.transporterDestination.deleteMany();
   await prisma.transporter.deleteMany();
 
-  for (const { destinations: dests, ...data } of transporters) {
+  for (const { destinations: dests, userEmail, ...data } of transporters) {
+    // Créer ou récupérer le compte utilisateur du transporteur
+    const user = await prisma.user.upsert({
+      where:  { email: userEmail },
+      update: {},
+      create: { name: data.name, email: userEmail, password: transporterPassword, role: 'transporter' },
+    });
     await prisma.transporter.create({
       data: {
         ...data,
-        destinations: {
-          create: dests.map(destination => ({ destination })),
-        },
+        userId: user.id,
+        destinations: { create: dests.map(destination => ({ destination })) },
       },
     });
   }
-  console.log(`  ✓ ${transporters.length} transporteurs`);
+  console.log(`  ✓ ${transporters.length} transporteurs (avec comptes utilisateurs)`);
+  console.log('  → Mot de passe commun : Transport2024!');
 
   // Admin user (upsert — safe to re-run)
   const adminHash = await bcrypt.hash('Admin2024!', 10);
