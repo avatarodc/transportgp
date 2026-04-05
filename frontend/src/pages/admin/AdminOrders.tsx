@@ -1,10 +1,61 @@
 import { useEffect, useState, useCallback } from 'react';
 import { api } from '../../services/api';
 import type { AdminOrder, PaginatedResponse } from '../../types';
+import type { OrderStatus } from '../../types';
 import { Loader, ChevronLeft, ChevronRight } from 'lucide-react';
 import { STATUS_LABELS, STATUS_COLORS } from '../../data/mockData';
 
 const LIMIT = 20;
+
+// Transitions autorisées par statut (miroir du backend)
+const NEXT_STATUSES: Record<string, { value: OrderStatus; label: string }[]> = {
+  pending:          [{ value: 'confirmed',        label: 'Confirmer' },       { value: 'cancelled', label: 'Annuler' }],
+  confirmed:        [{ value: 'picked_up',         label: 'Colis enlevé' },   { value: 'cancelled', label: 'Annuler' }],
+  picked_up:        [{ value: 'in_transit',        label: 'En transit' }],
+  in_transit:       [{ value: 'out_for_delivery',  label: 'En livraison' }],
+  out_for_delivery: [{ value: 'delivered',         label: 'Livré' },          { value: 'cancelled', label: 'Annuler' }],
+  delivered:        [],
+  cancelled:        [],
+};
+
+function StatusActions({ order, onUpdated }: { order: AdminOrder; onUpdated: (o: AdminOrder) => void }) {
+  const actions = NEXT_STATUSES[order.status] ?? [];
+  const [loading, setLoading] = useState(false);
+  const [error,   setError]   = useState('');
+
+  if (actions.length === 0) return null;
+
+  const handleChange = async (status: OrderStatus) => {
+    setLoading(true); setError('');
+    try {
+      const updated = await api.updateStatus(order.id, status);
+      onUpdated({ ...order, status: updated.status });
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-col items-end gap-1">
+      <div className="flex gap-1 flex-wrap justify-end">
+        {actions.map(a => (
+          <button key={a.value} disabled={loading}
+            onClick={() => void handleChange(a.value)}
+            className={`text-xs px-2 py-1 rounded font-medium transition-colors disabled:opacity-50 ${
+              a.value === 'cancelled'
+                ? 'bg-red-50 text-red-600 hover:bg-red-100'
+                : 'bg-blue-50 text-blue-700 hover:bg-blue-100'
+            }`}>
+            {loading ? <Loader size={10} className="animate-spin inline" /> : a.label}
+          </button>
+        ))}
+      </div>
+      {error && <p className="text-red-500 text-xs text-right">{error}</p>}
+    </div>
+  );
+}
 
 export default function AdminOrders() {
   const [result,  setResult]  = useState<PaginatedResponse<AdminOrder> | null>(null);
@@ -21,6 +72,13 @@ export default function AdminOrders() {
   }, []);
 
   useEffect(() => { load(1); }, [load]);
+
+  const handleUpdated = (updated: AdminOrder) => {
+    setResult(prev => prev ? {
+      ...prev,
+      data: prev.data.map(o => o.id === updated.id ? updated : o),
+    } : prev);
+  };
 
   const orders     = result?.data ?? [];
   const totalPages = result?.meta.totalPages ?? 1;
@@ -51,6 +109,7 @@ export default function AdminOrders() {
                   <th className="px-4 py-3 text-left">Prix</th>
                   <th className="px-4 py-3 text-left">Statut</th>
                   <th className="px-4 py-3 text-left">Date</th>
+                  <th className="px-4 py-3 text-left">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
@@ -71,6 +130,9 @@ export default function AdminOrders() {
                       </span>
                     </td>
                     <td className="px-4 py-3 text-gray-500">{new Date(o.created_at).toLocaleDateString('fr-FR')}</td>
+                    <td className="px-4 py-3">
+                      <StatusActions order={o} onUpdated={handleUpdated} />
+                    </td>
                   </tr>
                 ))}
               </tbody>
