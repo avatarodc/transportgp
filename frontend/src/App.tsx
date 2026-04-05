@@ -14,11 +14,12 @@ import Tracking     from './pages/Tracking';
 import Dashboard    from './pages/Dashboard';
 import Profile      from './pages/Profile';
 import NotFound     from './pages/NotFound';
-import AdminLayout       from './pages/admin/AdminLayout';
-import AdminDashboard    from './pages/admin/AdminDashboard';
-import AdminUsers        from './pages/admin/AdminUsers';
-import AdminOrders       from './pages/admin/AdminOrders';
-import AdminTransporters from './pages/admin/AdminTransporters';
+import AdminLayout          from './pages/admin/AdminLayout';
+import AdminDashboard       from './pages/admin/AdminDashboard';
+import AdminUsers           from './pages/admin/AdminUsers';
+import AdminOrders          from './pages/admin/AdminOrders';
+import AdminTransporters    from './pages/admin/AdminTransporters';
+import TransporterDashboard from './pages/TransporterDashboard';
 import type { ReactNode } from 'react';
 
 function Layout({ children }: { children: ReactNode }) {
@@ -51,6 +52,7 @@ export default function App() {
             <Route path="/rendez-vous" element={<Layout><ProtectedRoute><Appointments /></ProtectedRoute></Layout>} />
             <Route path="/rendez-vous/nouveau" element={<Layout><ProtectedRoute><Appointments /></ProtectedRoute></Layout>} />
             <Route path="/profil" element={<Layout><ProtectedRoute><Profile /></ProtectedRoute></Layout>} />
+            <Route path="/transporteur/dashboard" element={<Layout><ProtectedRoute><TransporterDashboard /></ProtectedRoute></Layout>} />
 
             {/* ── Admin (layout propre sans Navbar publique) ───────── */}
             <Route

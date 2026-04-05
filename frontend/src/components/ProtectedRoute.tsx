@@ -24,7 +24,7 @@ export default function ProtectedRoute({ children, adminOnly = false }: Protecte
   }
 
   if (adminOnly && user.role !== 'admin') {
-    return <Navigate to="/dashboard" replace />;
+    return <Navigate to={user.role === 'transporter' ? '/transporteur/dashboard' : '/dashboard'} replace />;
   }
 
   return <>{children}</>;

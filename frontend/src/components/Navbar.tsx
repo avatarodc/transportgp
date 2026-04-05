@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
-import { Truck, Menu, X, LogOut, User, Package, Calendar, LayoutDashboard, ShieldCheck } from 'lucide-react';
+import { Truck, Menu, X, LogOut, User, Package, Calendar, LayoutDashboard, ShieldCheck, TruckIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 interface NavLink { to: string; label: string; icon: ReactNode; }
@@ -15,10 +15,14 @@ export default function Navbar() {
   const handleLogout = (): void => { logout(); navigate('/'); setMenuOpen(false); };
 
   const navLinks: NavLink[] = user ? [
-    { to: '/dashboard',    label: 'Tableau de bord', icon: <LayoutDashboard size={16} /> },
-    { to: '/transporteurs', label: 'Transporteurs',  icon: <Truck size={16} /> },
-    { to: '/commandes',    label: 'Mes commandes',   icon: <Package size={16} /> },
-    { to: '/rendez-vous',  label: 'Rendez-vous',     icon: <Calendar size={16} /> },
+    ...(user.role === 'transporter' ? [
+      { to: '/transporteur/dashboard', label: 'Mon espace',    icon: <TruckIcon size={16} /> },
+    ] : [
+      { to: '/dashboard',    label: 'Tableau de bord', icon: <LayoutDashboard size={16} /> },
+      { to: '/transporteurs', label: 'Transporteurs',  icon: <Truck size={16} /> },
+      { to: '/commandes',    label: 'Mes commandes',   icon: <Package size={16} /> },
+      { to: '/rendez-vous',  label: 'Rendez-vous',     icon: <Calendar size={16} /> },
+    ]),
     ...(user.role === 'admin'
       ? [{ to: '/admin', label: 'Admin', icon: <ShieldCheck size={16} /> }]
       : []),
