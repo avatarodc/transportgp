@@ -1,10 +1,142 @@
-import { useState, useEffect, type FormEvent, type ChangeEvent } from 'react';
+import { useState, useEffect, useRef, type FormEvent, type ChangeEvent } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import L from 'leaflet';
 import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
+import { api } from '../services/api';
 import { STATUS_LABELS, STATUS_COLORS } from '../data/mockData';
-import type { Order, OrderStatus } from '../types';
-import { Search, Package, Truck, CheckCircle2, ChevronRight, ArrowLeft, Calendar, Loader, type LucideIcon } from 'lucide-react';
+import type { Order, OrderStatus, OrderLocation } from '../types';
+import { Search, Package, Truck, CheckCircle2, ChevronRight, ArrowLeft, Calendar, Loader, MapPin, type LucideIcon } from 'lucide-react';
+
+// ── City coordinates (Senegal) ────────────────────────────────────────────────
+const CITY_COORDS: Record<string, [number, number]> = {
+  'Dakar':        [14.6937, -17.4441],
+  'Thiès':        [14.7886, -16.9260],
+  'Saint-Louis':  [16.0170, -16.4897],
+  'Ziguinchor':   [12.5602, -16.2719],
+  'Tambacounda':  [13.7709, -13.6672],
+  'Kaolack':      [14.1524, -16.0726],
+  'Mbour':        [14.3665, -16.9760],
+  'Touba':        [14.8508, -15.8826],
+  'Diourbel':     [14.6552, -16.2339],
+  'Louga':        [15.6157, -16.2239],
+  'Fatick':       [14.3392, -16.4069],
+  'Kolda':        [12.8951, -14.9408],
+  'Matam':        [15.6557, -13.2552],
+  'Sédhiou':      [12.7083, -15.5565],
+  'Kaffrine':     [14.1054, -15.5509],
+  'Kédougou':     [12.5561, -12.1758],
+};
+
+function makeDivIcon(emoji: string, bg: string) {
+  return L.divIcon({
+    className: '',
+    html: `<div style="background:${bg};border:2px solid white;border-radius:50%;width:34px;height:34px;display:flex;align-items:center;justify-content:center;font-size:18px;box-shadow:0 2px 6px rgba(0,0,0,.35)">${emoji}</div>`,
+    iconSize:   [34, 34],
+    iconAnchor: [17, 17],
+    popupAnchor:[0, -20],
+  });
+}
+
+// Statuts où la carte GPS est pertinente
+const MAP_STATUSES = new Set<OrderStatus>(['picked_up', 'in_transit', 'out_for_delivery', 'delivered']);
+
+// ── LiveMap — Leaflet vanilla via useEffect (compatible React 18 + Vite) ─────
+function LiveMap({ orderId, origin, destination }: { orderId: string; origin: string; destination: string }) {
+  const containerRef  = useRef<HTMLDivElement>(null);
+  const mapRef        = useRef<L.Map | null>(null);
+  const truckRef      = useRef<L.Marker | null>(null);
+  const intervalRef   = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const [loc,     setLoc]     = useState<OrderLocation | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  // ── Init map once ───────────────────────────────────────────────────────────
+  useEffect(() => {
+    if (!containerRef.current || mapRef.current) return;
+
+    const originCoords = CITY_COORDS[origin];
+    const destCoords   = CITY_COORDS[destination];
+    const center: [number, number] =
+      originCoords && destCoords
+        ? [(originCoords[0] + destCoords[0]) / 2, (originCoords[1] + destCoords[1]) / 2]
+        : originCoords ?? [14.6937, -17.4441];
+
+    const map = L.map(containerRef.current, { scrollWheelZoom: false }).setView(center, 7);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+    }).addTo(map);
+
+    if (originCoords) {
+      L.marker(originCoords, { icon: makeDivIcon('📦', '#3b82f6') })
+        .addTo(map).bindPopup(`<strong>Départ :</strong> ${origin}`);
+    }
+    if (destCoords) {
+      L.marker(destCoords, { icon: makeDivIcon('🏁', '#10b981') })
+        .addTo(map).bindPopup(`<strong>Destination :</strong> ${destination}`);
+    }
+
+    mapRef.current = map;
+    return () => { map.remove(); mapRef.current = null; truckRef.current = null; };
+  }, [origin, destination]);
+
+  // ── Update truck marker when location changes ───────────────────────────────
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !loc?.latitude || !loc?.longitude) return;
+    const pos: [number, number] = [loc.latitude, loc.longitude];
+
+    if (truckRef.current) {
+      truckRef.current.setLatLng(pos);
+    } else {
+      truckRef.current = L.marker(pos, { icon: makeDivIcon('🚚', '#f97316') })
+        .addTo(map)
+        .bindPopup(`<strong>Transporteur</strong><br/>${loc.locationAt ? new Date(loc.locationAt).toLocaleString('fr-FR') : ''}`);
+    }
+    map.setView(pos, Math.max(map.getZoom(), 10));
+  }, [loc]);
+
+  // ── Polling ─────────────────────────────────────────────────────────────────
+  useEffect(() => {
+    const fetch = () => {
+      api.getOrderLocation(orderId)
+        .then(data => { setLoc(data); setLoading(false); })
+        .catch(() => setLoading(false));
+    };
+    fetch();
+    intervalRef.current = setInterval(fetch, 30_000);
+    return () => { if (intervalRef.current) clearInterval(intervalRef.current); };
+  }, [orderId]);
+
+  const hasLive = loc?.latitude != null && loc?.longitude != null;
+
+  return (
+    <div className="card p-5">
+      <div className="flex items-center justify-between mb-3">
+        <h3 className="font-semibold flex items-center gap-2">
+          <MapPin size={16} className="text-blue-600" /> Localisation GPS
+        </h3>
+        {loading && <Loader size={14} className="animate-spin text-gray-400" />}
+        {!loading && hasLive && loc?.locationAt && (
+          <span className="text-xs text-gray-400">
+            Màj : {new Date(loc.locationAt).toLocaleTimeString('fr-FR')}
+          </span>
+        )}
+        {!loading && !hasLive && (
+          <span className="text-xs text-amber-500">En attente de la position du transporteur</span>
+        )}
+      </div>
+
+      <div ref={containerRef} className="rounded-lg overflow-hidden border border-gray-200" style={{ height: 320 }} />
+
+      <div className="flex flex-wrap gap-4 mt-3 text-xs text-gray-500">
+        {CITY_COORDS[origin]      && <span>📦 Départ : {origin}</span>}
+        {CITY_COORDS[destination] && <span>🏁 Destination : {destination}</span>}
+        {hasLive && <span className="text-orange-600 font-medium">🚚 Transporteur en route</span>}
+      </div>
+    </div>
+  );
+}
 
 interface TrackingStep {
   status: OrderStatus;
@@ -81,6 +213,10 @@ function OrderDetails({ order }: { order: Order }) {
         <h3 className="font-semibold mb-6">Suivi de livraison</h3>
         <ProgressBar currentStatus={order.status} />
       </div>
+
+      {MAP_STATUSES.has(order.status) && (
+        <LiveMap orderId={order.id} origin={order.origin} destination={order.destination} />
+      )}
 
       <div className="card p-5">
         <h3 className="font-semibold mb-4">Historique des événements</h3>
