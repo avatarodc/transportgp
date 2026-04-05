@@ -1,5 +1,5 @@
 import { useState, useEffect, type ReactNode } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Navigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
 import { STATUS_LABELS, STATUS_COLORS } from '../data/mockData';
@@ -26,6 +26,9 @@ export default function Dashboard() {
   const { user } = useAuth();
   const { fetchOrders, fetchAppointments } = useData();
   const navigate = useNavigate();
+
+  // Les transporteurs ont leur propre espace
+  if (user?.role === 'transporter') return <Navigate to="/transporteur/dashboard" replace />;
 
   const [orders,       setOrders]       = useState<Order[]>([]);
   const [appointments, setAppointments] = useState<Appointment[]>([]);

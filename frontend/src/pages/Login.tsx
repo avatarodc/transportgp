@@ -46,7 +46,9 @@ export default function Login() {
 
         <div className="card p-8">
           {error && (
-            <div className="bg-red-50 border border-red-200 text-red-700 rounded-lg p-3 mb-4 text-sm">{error}</div>
+            <div className="bg-red-50 border border-red-200 text-red-700 rounded-lg p-3 mb-4 text-sm whitespace-pre-line">
+              {error}
+            </div>
           )}
 
           <form onSubmit={handleSubmit} className="space-y-5">
@@ -84,8 +86,8 @@ export default function Login() {
           <div className="mt-6 p-4 bg-blue-50 rounded-lg">
             <p className="text-xs font-semibold text-blue-700 mb-2">Comptes de démonstration :</p>
             <div className="space-y-1 text-xs text-blue-600">
+              <p><strong>Admin :</strong> admin@transportgp.sn / Admin2024!</p>
               <p><strong>Client :</strong> client@test.com / 123456</p>
-              <p><strong>Transporteur :</strong> transporteur@test.com / 123456</p>
             </div>
           </div>
         </div>

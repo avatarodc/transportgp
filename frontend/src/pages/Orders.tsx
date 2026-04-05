@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { api } from '../services/api';
 import { STATUS_LABELS, STATUS_COLORS } from '../data/mockData';
 import type { Order, PaginatedResponse } from '../types';
-import { Package, Truck, Plus, ChevronRight, ChevronLeft, MapPin, Clock, Loader } from 'lucide-react';
+import { Package, Truck, Plus, ChevronRight, ChevronLeft, MapPin, Clock, Loader, X } from 'lucide-react';
 
 const LIMIT = 8;
 
@@ -14,6 +14,8 @@ export default function Orders() {
   const [loading, setLoading] = useState<boolean>(true);
   const [error,   setError]   = useState<string>('');
 
+  const [cancelling, setCancelling] = useState<string | null>(null);
+
   const load = useCallback((p: number) => {
     setLoading(true);
     setError('');
@@ -22,6 +24,22 @@ export default function Orders() {
       .catch((err: unknown) => setError((err as Error).message))
       .finally(() => setLoading(false));
   }, []);
+
+  const handleCancel = async (orderId: string) => {
+    if (!confirm('Annuler cette commande ? Cette action est irréversible.')) return;
+    setCancelling(orderId);
+    try {
+      await api.updateStatus(orderId, 'cancelled');
+      setResult(prev => prev ? {
+        ...prev,
+        data: prev.data.map(o => o.id === orderId ? { ...o, status: 'cancelled' } : o),
+      } : prev);
+    } catch (err) {
+      alert((err as Error).message);
+    } finally {
+      setCancelling(null);
+    }
+  };
 
   useEffect(() => { load(1); }, [load]);
 
@@ -81,11 +99,21 @@ export default function Orders() {
                       {order.description && <p className="text-xs text-gray-400 mt-1 italic">{order.description}</p>}
                     </div>
                   </div>
-                  <div className="text-right flex-shrink-0">
+                  <div className="text-right flex-shrink-0 flex flex-col items-end gap-2">
                     <p className="text-lg font-bold text-blue-700">{order.total_price.toLocaleString()} <span className="text-sm font-normal">FCFA</span></p>
-                    <button onClick={() => navigate(`/suivi/${order.id}`)} className="mt-2 flex items-center gap-1 text-sm text-blue-600 hover:underline">
+                    <button onClick={() => navigate(`/suivi/${order.id}`)} className="flex items-center gap-1 text-sm text-blue-600 hover:underline">
                       Suivre <ChevronRight size={14} />
                     </button>
+                    {(order.status === 'pending' || order.status === 'confirmed') && (
+                      <button
+                        onClick={() => void handleCancel(order.id)}
+                        disabled={cancelling === order.id}
+                        className="flex items-center gap-1 text-xs text-red-500 hover:text-red-700 disabled:opacity-50"
+                      >
+                        {cancelling === order.id ? <Loader size={12} className="animate-spin" /> : <X size={12} />}
+                        Annuler
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>

@@ -58,7 +58,7 @@ export default function Profile() {
       <div className="card p-6">
         <h2 className="text-lg font-semibold text-gray-900 mb-5">Modifier mes informations</h2>
 
-        {error   && <div className="bg-red-50 border border-red-200 text-red-700 rounded-lg p-3 mb-4 text-sm">{error}</div>}
+        {error   && <div className="bg-red-50 border border-red-200 text-red-700 rounded-lg p-3 mb-4 text-sm whitespace-pre-line">{error}</div>}
         {success && (
           <div className="bg-green-50 border border-green-200 text-green-700 rounded-lg p-3 mb-4 text-sm flex items-center gap-2">
             <CheckCircle size={16} /> Profil mis à jour avec succès !

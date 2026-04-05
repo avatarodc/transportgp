@@ -30,8 +30,6 @@ export default function Register() {
   const handleSubmit = async (e: FormEvent<HTMLFormElement>): Promise<void> => {
     e.preventDefault();
     setError('');
-    if (form.password !== form.confirm) { setError('Les mots de passe ne correspondent pas.'); return; }
-    if (form.password.length < 6)       { setError('Le mot de passe doit contenir au moins 6 caractères.'); return; }
     setLoading(true);
     const result = await register(form.name, form.email, form.password, form.phone, form.role);
     setLoading(false);
@@ -52,7 +50,11 @@ export default function Register() {
         </div>
 
         <div className="card p-8">
-          {error && <div className="bg-red-50 border border-red-200 text-red-700 rounded-lg p-3 mb-4 text-sm">{error}</div>}
+          {error && (
+            <div className="bg-red-50 border border-red-200 text-red-700 rounded-lg p-3 mb-4 text-sm whitespace-pre-line">
+              {error}
+            </div>
+          )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
