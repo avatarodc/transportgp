@@ -17,6 +17,7 @@ import orderRoutes        from './routes/orders';
 import appointmentRoutes  from './routes/appointments';
 import destinationRoutes  from './routes/destinations';
 import adminRoutes        from './routes/admin';
+import transporterDashboardRoutes from './routes/transporter-dashboard';
 
 const app  = express();
 const PORT = parseInt(env.PORT);
@@ -26,19 +27,19 @@ const PORT = parseInt(env.PORT);
 app.use(helmet({ contentSecurityPolicy: env.NODE_ENV === 'production' }));
 app.use(cors({ origin: env.CLIENT_URL, credentials: true }));
 
-// Rate limiting global : 100 req / 15 min par IP
+// Rate limiting global
 app.use(rateLimit({
   windowMs: 15 * 60 * 1000,
-  max:      100,
+  max:      env.NODE_ENV === 'production' ? 100 : 1000,
   standardHeaders: true,
   legacyHeaders:   false,
   message: { error: 'Trop de requêtes. Réessayez dans 15 minutes.', code: 'RATE_LIMIT' },
 }));
 
-// Rate limiting strict sur l'auth : 10 tentatives / 15 min
+// Rate limiting sur l'auth
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max:      10,
+  max:      env.NODE_ENV === 'production' ? 10 : 100,
   message: { error: 'Trop de tentatives. Réessayez dans 15 minutes.', code: 'RATE_LIMIT' },
 });
 
@@ -61,6 +62,7 @@ app.use('/api/orders',       orderRoutes);
 app.use('/api/appointments', appointmentRoutes);
 app.use('/api/destinations', destinationRoutes);
 app.use('/api/admin',        adminRoutes);
+app.use('/api/transporter',  transporterDashboardRoutes);
 
 // ── Health check ──────────────────────────────────────────────────────────
 app.get('/api/health', async (_req, res) => {
