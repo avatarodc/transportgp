@@ -3,11 +3,41 @@ import type {
   Order, CreateOrderPayload, OrderStatus, PaginatedResponse,
   Appointment, CreateAppointmentPayload, AppointmentStatus,
   Destination, UpdateProfilePayload, AdminStats, AdminOrder, AdminTransporter,
+  OrderLocation,
 } from '../types';
 
 const BASE_URL = '/api';
 const TOKEN_KEY   = 'gp_token';
 const REFRESH_KEY = 'gp_refresh_token';
+
+type ApiError = { error?: string; details?: { field: string; message: string }[] };
+
+const FIELD_LABELS: Record<string, string> = {
+  name:           'Nom',
+  email:          'Email',
+  password:       'Mot de passe',
+  phone:          'Téléphone',
+  origin:         'Ville de départ',
+  destination:    'Destination',
+  weight:         'Poids',
+  transporter_id: 'Transporteur',
+  description:    'Description',
+  order_id:       'Commande',
+  date:           'Date',
+  time:           'Heure',
+  address:        'Adresse',
+};
+
+function buildError(data: ApiError, fallback = 'Erreur serveur.'): Error {
+  if (data.details?.length) {
+    const msgs = data.details.map(d => {
+      const label = d.field !== 'body' ? (FIELD_LABELS[d.field] ?? d.field) + ' : ' : '';
+      return label + d.message;
+    });
+    return new Error(msgs.join('\n'));
+  }
+  return new Error(data.error ?? fallback);
+}
 
 function getToken(): string | null        { return localStorage.getItem(TOKEN_KEY); }
 function getRefreshToken(): string | null { return localStorage.getItem(REFRESH_KEY); }
@@ -61,8 +91,8 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
               method, headers: h,
               body: body !== undefined ? JSON.stringify(body) : undefined,
             });
-            const retryData = await retry.json() as T & { error?: string };
-            if (!retry.ok) reject(new Error((retryData as { error?: string }).error ?? 'Erreur serveur.'));
+            const retryData = await retry.json() as T & ApiError;
+            if (!retry.ok) reject(buildError(retryData as ApiError));
             else resolve(retryData);
           } catch (e) { reject(e); }
         });
@@ -78,16 +108,16 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
         method, headers,
         body: body !== undefined ? JSON.stringify(body) : undefined,
       });
-      const retryData = await retry.json() as T & { error?: string };
-      if (!retry.ok) throw new Error((retryData as { error?: string }).error ?? 'Erreur serveur.');
+      const retryData = await retry.json() as T & ApiError;
+      if (!retry.ok) throw buildError(retryData as ApiError);
       return retryData;
     } finally {
       isRefreshing = false;
     }
   }
 
-  const data = await res.json() as T & { error?: string };
-  if (!res.ok) throw new Error((data as { error?: string }).error ?? 'Erreur serveur.');
+  const data = await res.json() as T & ApiError;
+  if (!res.ok) throw buildError(data as ApiError);
   return data;
 }
 
@@ -130,6 +160,9 @@ export const api = {
   updateStatus: (id: string, status: OrderStatus, note?: string) =>
     request<Order>('PATCH', `/orders/${id}/status`, { status, note }),
 
+  getOrderLocation: (id: string) =>
+    request<OrderLocation>('GET', `/orders/${id}/location`),
+
   // ── Appointments ─────────────────────────────────────────────
   getAppointments: (page = 1, limit = 10) =>
     request<PaginatedResponse<Appointment>>('GET', `/appointments?page=${page}&limit=${limit}`),
@@ -152,6 +185,21 @@ export const api = {
 
   deleteDestination: (id: number) =>
     request<{ message: string; destination: Destination }>('DELETE', `/destinations/${id}`),
+
+  // ── Transporter dashboard ────────────────────────────────────
+  transporter: {
+    getProfile: () =>
+      request<import('../types').AdminTransporter>('GET', '/transporter/profile'),
+
+    getOrders: (page = 1, limit = 10) =>
+      request<import('../types').PaginatedResponse<import('../types').TransporterOrder>>('GET', `/transporter/orders?page=${page}&limit=${limit}`),
+
+    updateOrderStatus: (id: string, status: import('../types').OrderStatus, note?: string) =>
+      request<import('../types').Order>('PATCH', `/transporter/orders/${id}/status`, { status, note }),
+
+    updateLocation: (id: string, latitude: number, longitude: number) =>
+      request<{ message: string; latitude: number; longitude: number }>('PATCH', `/transporter/orders/${id}/location`, { latitude, longitude }),
+  },
 
   // ── Admin ─────────────────────────────────────────────────────
   admin: {

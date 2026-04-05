@@ -124,6 +124,13 @@ export interface Destination {
   active: boolean;
 }
 
+// ---------- Order Location ----------
+export interface OrderLocation {
+  latitude:   number | null;
+  longitude:  number | null;
+  locationAt: string | null;
+}
+
 // ---------- Pagination ----------
 export interface PaginatedResponse<T> {
   data: T[];
@@ -148,14 +155,60 @@ export interface ApiError {
   details?: { field: string; message: string }[];
 }
 
+// ---------- Transporter dashboard ----------
+export interface TransporterOrder {
+  id:               string;
+  client_name:      string;
+  client_email:     string;
+  client_phone:     string;
+  origin:           string;
+  destination:      string;
+  description:      string | null;
+  weight:           number;
+  total_price:      number;
+  status:           OrderStatus;
+  created_at:       string;
+  tracking_history: TrackingEvent[];
+}
+
 // ---------- Admin ----------
+export interface Monthlystat {
+  month:   string;
+  label:   string;
+  orders:  number;
+  revenue: number;
+}
+
+export interface TopTransporter {
+  id:      number | null;
+  name:    string;
+  logo:    string;
+  orders:  number;
+  revenue: number;
+}
+
+export interface RecentOrder {
+  id:               string;
+  client_name:      string;
+  transporter_name: string;
+  origin:           string;
+  destination:      string;
+  total_price:      number;
+  status:           OrderStatus;
+  created_at:       string;
+}
+
 export interface AdminStats {
-  totalUsers:        number;
-  totalOrders:       number;
-  totalTransporters: number;
-  totalDestinations: number;
-  totalRevenue:      number;
-  ordersByStatus:    Record<string, number>;
+  totalUsers:         number;
+  totalOrders:        number;
+  totalTransporters:  number;
+  totalDestinations:  number;
+  totalRevenue:       number;
+  newUsersThisMonth:  number;
+  ordersByStatus:     Record<string, number>;
+  monthlyStats:       Monthlystat[];
+  topTransporters:    TopTransporter[];
+  recentOrders:       RecentOrder[];
 }
 
 export interface AdminOrder {
