@@ -33,9 +33,8 @@ export const swaggerSpec = {
       AuthResponse: {
         type: 'object',
         properties: {
-          token:        { type: 'string', description: 'JWT access token (15 min)' },
-          refreshToken: { type: 'string', description: 'Refresh token (30 jours)' },
-          user:         { $ref: '#/components/schemas/User' },
+          token: { type: 'string', description: 'JWT access token (15 min)' },
+          user:  { $ref: '#/components/schemas/User' },
         },
       },
       Transporter: {
@@ -171,15 +170,8 @@ export const swaggerSpec = {
       post: {
         tags: ['Auth'],
         summary: 'Renouveler l\'access token',
-        requestBody: {
-          required: true,
-          content: { 'application/json': { schema: {
-            type: 'object', required: ['refreshToken'],
-            properties: { refreshToken: { type: 'string' } },
-          }}},
-        },
         responses: {
-          200: { description: 'Nouveaux tokens', content: { 'application/json': { schema: { $ref: '#/components/schemas/AuthResponse' } } } },
+          200: { description: 'Nouveau token d\'accès ; le refresh token est renouvelé via cookie HttpOnly', content: { 'application/json': { schema: { $ref: '#/components/schemas/AuthResponse' } } } },
           401: { description: 'Refresh token invalide ou expiré' },
         },
       },
@@ -188,13 +180,6 @@ export const swaggerSpec = {
       post: {
         tags: ['Auth'],
         summary: 'Déconnexion (révoque le refresh token)',
-        requestBody: {
-          required: true,
-          content: { 'application/json': { schema: {
-            type: 'object', required: ['refreshToken'],
-            properties: { refreshToken: { type: 'string' } },
-          }}},
-        },
         responses: { 200: { description: 'Déconnexion réussie' } },
       },
     },

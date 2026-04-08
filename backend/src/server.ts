@@ -84,7 +84,7 @@ app.use(errorHandler);
 
 // ── Démarrage ─────────────────────────────────────────────────────────────
 app.listen(PORT, () => {
-  logger.info(`🚀  TransportGP API démarrée sur http://localhost:${PORT} [${env.NODE_ENV}]`);
+  logger.info(`🚀  DMT API démarrée sur http://localhost:${PORT} [${env.NODE_ENV}]`);
   logger.info(`📖  Swagger UI : http://localhost:${PORT}/api/docs`);
 });
 

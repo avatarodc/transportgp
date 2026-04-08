@@ -24,7 +24,9 @@ router.get('/stats', guard(async (_req, res) => {
 router.get('/users', guard(async (req, res) => {
   const page  = Math.max(1, parseInt(req.query['page']  as string) || 1);
   const limit = Math.min(100, parseInt(req.query['limit'] as string) || 20);
-  res.json(await adminService.getUsers(page, limit));
+  const role  = ['client', 'transporter', 'admin'].includes(req.query['role'] as string)
+    ? (req.query['role'] as string) : undefined;
+  res.json(await adminService.getUsers(page, limit, role));
 }));
 
 const RoleSchema   = z.object({ role: z.enum(['client', 'transporter', 'admin']) });
@@ -38,6 +40,18 @@ router.patch('/users/:id/role', validate(RoleSchema), guard(async (req, res) => 
 router.patch('/users/:id/active', validate(ActiveSchema), guard(async (req, res) => {
   const id = parseInt(req.params['id'] as string);
   res.json(await adminService.setUserActive(id, req.body.active as boolean));
+}));
+
+// ── Rendez-vous ───────────────────────────────────────────────────────────────
+router.get('/appointments', guard(async (req, res) => {
+  const page  = Math.max(1, parseInt(req.query['page']  as string) || 1);
+  const limit = Math.min(100, parseInt(req.query['limit'] as string) || 20);
+  res.json(await adminService.getAllAppointments(page, limit));
+}));
+
+router.patch('/appointments/:id/status', guard(async (req, res) => {
+  const { status } = req.body as { status: string };
+  res.json(await adminService.updateAppointmentStatus(req.params['id'] as string, status));
 }));
 
 // ── Commandes ─────────────────────────────────────────────────────────────────

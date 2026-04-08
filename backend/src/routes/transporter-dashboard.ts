@@ -1,7 +1,7 @@
 import { Router, type Request, type Response, type NextFunction } from 'express';
 import { authMiddleware } from '../middleware/auth';
 import { validate } from '../middleware/validate';
-import { UpdateStatusSchema } from '../schemas/order.schema';
+import { UpdateLocationSchema, UpdateStatusSchema } from '../schemas/order.schema';
 import { orderService } from '../services/order.service';
 import prisma from '../config/prisma';
 import type { AuthRequest } from '../types';
@@ -97,7 +97,7 @@ router.patch('/orders/:id/status', validate(UpdateStatusSchema), async (req: Req
 });
 
 // PATCH /api/transporter/orders/:id/location — mise à jour position GPS
-router.patch('/orders/:id/location', async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+router.patch('/orders/:id/location', validate(UpdateLocationSchema), async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const user = (req as AuthRequest).user;
     if (user.role !== 'transporter') {
@@ -106,10 +106,6 @@ router.patch('/orders/:id/location', async (req: Request, res: Response, next: N
     }
 
     const { latitude, longitude } = req.body as { latitude: number; longitude: number };
-    if (typeof latitude !== 'number' || typeof longitude !== 'number') {
-      res.status(400).json({ error: 'latitude et longitude sont requis.', code: 'VALIDATION_ERROR' });
-      return;
-    }
 
     const transporter = await getTransporterProfile(user.id);
     const order = await prisma.order.findUnique({ where: { id: req.params['id'] as string } });

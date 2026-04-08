@@ -15,5 +15,11 @@ export const UpdateStatusSchema = z.object({
   note: z.string().max(300).trim().optional(),
 });
 
+export const UpdateLocationSchema = z.object({
+  latitude: z.number({ required_error: 'Latitude requise.' }).finite('Latitude invalide.').min(-90, 'Latitude hors limites.').max(90, 'Latitude hors limites.'),
+  longitude: z.number({ required_error: 'Longitude requise.' }).finite('Longitude invalide.').min(-180, 'Longitude hors limites.').max(180, 'Longitude hors limites.'),
+});
+
 export type CreateOrderInput  = z.infer<typeof CreateOrderSchema>;
 export type UpdateStatusInput = z.infer<typeof UpdateStatusSchema>;
+export type UpdateLocationInput = z.infer<typeof UpdateLocationSchema>;

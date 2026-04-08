@@ -1,10 +1,12 @@
 import { z } from 'zod';
 
+const PHONE_REGEX = /^\+?[0-9\s\-()]{8,20}$/;
+
 export const RegisterSchema = z.object({
   name:     z.string().min(2, 'Minimum 2 caractères.').max(100).trim(),
   email:    z.string().email('Email invalide.').toLowerCase(),
-  password: z.string().min(6, 'Minimum 6 caractères.').max(100),
-  phone:    z.string().max(20).trim().optional(),
+  password: z.string().min(10, 'Minimum 10 caractères.').max(100),
+  phone:    z.string().trim().regex(PHONE_REGEX, 'Numéro de téléphone invalide.').optional(),
   role:     z.enum(['client', 'transporter']).default('client'),
 });
 
@@ -15,7 +17,7 @@ export const LoginSchema = z.object({
 
 export const UpdateProfileSchema = z.object({
   name:  z.string().min(2, 'Minimum 2 caractères.').max(100).trim().optional(),
-  phone: z.string().max(20).trim().nullable().optional(),
+  phone: z.string().trim().regex(PHONE_REGEX, 'Numéro de téléphone invalide.').nullable().optional(),
 }).refine(d => d.name !== undefined || d.phone !== undefined, {
   message: 'Au moins un champ à modifier est requis.',
 });

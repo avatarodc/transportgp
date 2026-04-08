@@ -12,9 +12,10 @@ export class AdminService {
 
   // ── Dashboard stats ────────────────────────────────────────────────────────
   async getStats() {
-    const [totalUsers, totalOrders, totalTransporters, totalDestinations, revenueAgg] =
+    const [totalUsers, totalClients, totalOrders, totalTransporters, totalDestinations, revenueAgg] =
       await this.db.$transaction([
         this.db.user.count(),
+        this.db.user.count({ where: { role: 'client' } }),
         this.db.order.count(),
         this.db.transporter.count(),
         this.db.destination.count({ where: { active: true } }),
@@ -100,13 +101,31 @@ export class AdminService {
     startOfMonth.setDate(1); startOfMonth.setHours(0, 0, 0, 0);
     const newUsersThisMonth = await this.db.user.count({ where: { createdAt: { gte: startOfMonth } } });
 
+    // Commandes du jour et d'hier
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+    const startOfYesterday = new Date(startOfToday);
+    startOfYesterday.setDate(startOfYesterday.getDate() - 1);
+
+    const [ordersToday, ordersYesterday, totalAppointments, appointmentsToday] = await this.db.$transaction([
+      this.db.order.count({ where: { createdAt: { gte: startOfToday } } }),
+      this.db.order.count({ where: { createdAt: { gte: startOfYesterday, lt: startOfToday } } }),
+      this.db.appointment.count({ where: { status: 'scheduled' } }),
+      this.db.appointment.count({ where: { status: 'scheduled', date: { gte: startOfToday.toISOString().split('T')[0] } } }),
+    ]);
+
     return {
       totalUsers,
+      totalClients,
       totalOrders,
       totalTransporters,
       totalDestinations,
       totalRevenue: revenueAgg._sum.totalPrice ?? 0,
       newUsersThisMonth,
+      ordersToday,
+      ordersYesterday,
+      totalAppointments,
+      appointmentsToday,
       ordersByStatus: Object.fromEntries(ordersByStatusRaw.map(s => [s.status, s._count.id])),
       monthlyStats,
       topTransporters,
@@ -124,11 +143,12 @@ export class AdminService {
   }
 
   // ── Gestion des utilisateurs ───────────────────────────────────────────────
-  async getUsers(page = 1, limit = 20) {
+  async getUsers(page = 1, limit = 20, role?: string) {
     const skip  = (page - 1) * limit;
+    const where = role ? { role } : undefined;
     const [total, users] = await this.db.$transaction([
-      this.db.user.count(),
-      this.db.user.findMany({ skip, take: limit, select: USER_SELECT, orderBy: { createdAt: 'desc' } }),
+      this.db.user.count({ where }),
+      this.db.user.findMany({ where, skip, take: limit, select: USER_SELECT, orderBy: { createdAt: 'desc' } }),
     ]);
     return { data: users, meta: { total, page, limit, totalPages: Math.ceil(total / limit) } };
   }
@@ -146,6 +166,56 @@ export class AdminService {
       return await this.db.user.update({ where: { id }, data: { active }, select: USER_SELECT });
     } catch {
       throw new NotFoundError('Utilisateur');
+    }
+  }
+
+  // ── Gestion des rendez-vous (vue admin) ───────────────────────────────────
+  async getAllAppointments(page = 1, limit = 20) {
+    const skip = (page - 1) * limit;
+    const [total, appointments] = await this.db.$transaction([
+      this.db.appointment.count(),
+      this.db.appointment.findMany({
+        skip, take: limit,
+        orderBy: [{ date: 'desc' }, { time: 'desc' }],
+        include: {
+          order: {
+            select: {
+              origin: true, destination: true,
+              transporter: { select: { name: true } },
+            },
+          },
+          client: { select: { id: true, name: true, email: true, phone: true } },
+        },
+      }),
+    ]);
+    return {
+      data: appointments.map(a => ({
+        id:               a.id,
+        order_id:         a.orderId,
+        client_name:      a.client?.name ?? '—',
+        client_phone:     a.client?.phone ?? '—',
+        type:             a.type,
+        date:             a.date,
+        time:             a.time,
+        address:          a.address,
+        note:             a.note,
+        status:           a.status,
+        origin:           a.order.origin,
+        destination:      a.order.destination,
+        transporter_name: a.order.transporter?.name ?? '—',
+        created_at:       a.createdAt.toISOString(),
+      })),
+      meta: { total, page, limit, totalPages: Math.ceil(total / limit) },
+    };
+  }
+
+  async updateAppointmentStatus(id: string, status: string) {
+    const valid = ['scheduled', 'completed', 'cancelled'];
+    if (!valid.includes(status)) throw new Error('Statut invalide.');
+    try {
+      return await this.db.appointment.update({ where: { id }, data: { status: status as 'scheduled' | 'completed' | 'cancelled' } });
+    } catch {
+      throw new NotFoundError('Rendez-vous');
     }
   }
 
