@@ -105,7 +105,7 @@ async function main(): Promise<void> {
     await prisma.transporter.create({
       data: {
         ...data,
-        userId: user.id,
+        user: { connect: { id: user.id } },
         destinations: { create: dests.map(destination => ({ destination })) },
       },
     });
