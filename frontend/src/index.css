@@ -9,16 +9,31 @@
 }
 
 @layer components {
+  /* ── Boutons ─────────────────────────────────────────────── */
   .btn-primary {
-    @apply bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded-lg transition-colors duration-200;
+    @apply bg-dmt-800 hover:bg-dmt-900 text-white font-semibold py-2 px-4 rounded-lg transition-colors duration-200;
   }
   .btn-secondary {
     @apply bg-white hover:bg-gray-50 text-gray-700 font-semibold py-2 px-4 rounded-lg border border-gray-300 transition-colors duration-200;
   }
-  .input-field {
-    @apply w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent;
+  .btn-teal {
+    @apply bg-teal-500 hover:bg-teal-600 text-white font-semibold py-2 px-4 rounded-lg transition-colors duration-200;
   }
+
+  /* ── Champs de saisie ────────────────────────────────────── */
+  .input-field {
+    @apply w-full border border-gray-300 rounded-lg px-3 py-2
+           focus:outline-none focus:ring-2 focus:ring-dmt-800 focus:border-transparent
+           transition-shadow;
+  }
+
+  /* ── Cartes ──────────────────────────────────────────────── */
   .card {
-    @apply bg-white rounded-xl shadow-md hover:shadow-lg transition-shadow duration-200;
+    @apply bg-white rounded-xl shadow-sm hover:shadow-md transition-shadow duration-200;
+  }
+
+  /* ── Badge de statut générique ───────────────────────────── */
+  .badge {
+    @apply text-xs font-semibold px-2.5 py-1 rounded-full;
   }
 }
