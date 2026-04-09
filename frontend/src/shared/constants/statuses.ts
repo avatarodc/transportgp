@@ -1,18 +1,18 @@
 import type { OrderStatus, AppointmentStatus } from '../types';
 
 export const STATUS_LABELS: Record<OrderStatus, string> = {
-  pending:          'En attente',
+  pending:          'Commande reçue',
   confirmed:        'Confirmée',
-  picked_up:        'Enlevée',
+  picked_up:        'Colis enlevé',
   in_transit:       'En transit',
-  out_for_delivery: 'En cours de livraison',
-  delivered:        'Livrée',
+  out_for_delivery: 'En livraison',
+  delivered:        'Livré',
   cancelled:        'Annulée',
 };
 
 export const STATUS_COLORS: Record<OrderStatus, string> = {
   pending:          'bg-yellow-100 text-yellow-800',
-  confirmed:        'bg-blue-100 text-blue-800',
+  confirmed:        'bg-dmt-100 text-dmt-800',
   picked_up:        'bg-purple-100 text-purple-800',
   in_transit:       'bg-indigo-100 text-indigo-800',
   out_for_delivery: 'bg-orange-100 text-orange-800',
@@ -22,12 +22,12 @@ export const STATUS_COLORS: Record<OrderStatus, string> = {
 
 export const APPOINTMENT_STATUS_LABELS: Record<AppointmentStatus, string> = {
   scheduled: 'Planifié',
-  completed:  'Effectué',
-  cancelled:  'Annulé',
+  completed: 'Effectué',
+  cancelled: 'Annulé',
 };
 
 export const APPOINTMENT_STATUS_COLORS: Record<AppointmentStatus, string> = {
-  scheduled: 'bg-blue-100 text-blue-800',
-  completed:  'bg-green-100 text-green-800',
-  cancelled:  'bg-red-100 text-red-800',
+  scheduled: 'bg-dmt-100 text-dmt-800',
+  completed: 'bg-green-100 text-green-800',
+  cancelled: 'bg-red-100 text-red-800',
 };
