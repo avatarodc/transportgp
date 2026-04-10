@@ -7,20 +7,26 @@ export default {
   theme: {
     extend: {
       colors: {
-        primary: {
-          50: '#eff6ff',
-          100: '#dbeafe',
-          500: '#3b82f6',
-          600: '#2563eb',
-          700: '#1d4ed8',
-          800: '#1e40af',
-          900: '#1e3a8a',
+        // ── Palette DMT ──────────────────────────────────
+        dmt: {
+          50:  '#eef2f9',
+          100: '#d5dff0',
+          200: '#aabfe1',
+          500: '#3b6fbf',
+          600: '#2a5aaa',
+          700: '#1e4490',
+          800: '#1e3a6e',   // couleur principale navbar / sidebar
+          900: '#152b52',
         },
-        accent: {
-          500: '#f97316',
-          600: '#ea580c',
-        }
-      }
+        // ── Accent teal (boutons d'action) ───────────────
+        teal: {
+          500: '#0e7490',
+          600: '#0c6478',
+        },
+      },
+      fontFamily: {
+        sans: ['Inter', 'system-ui', 'sans-serif'],
+      },
     },
   },
   plugins: [],
