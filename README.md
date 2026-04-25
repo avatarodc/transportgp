@@ -1,7 +1,14 @@
-# TransportGP — Agrégateur de Transporteurs
+# TransportGP — Plateforme de Transport au Sénégal
 
-Plateforme web de mise en relation entre clients et transporteurs au Sénégal.
-Projet ISI M1 GL 2025-2026.
+> Agrégateur de transporteurs : mise en relation entre clients et transporteurs, gestion de commandes, suivi GPS en temps réel et tableau de bord admin.
+
+Projet ISI M1 GL — 2025-2026
+
+---
+
+## Aperçu
+
+TransportGP est une application web fullstack permettant à des clients de réserver des services de transport, de suivre leurs livraisons en temps réel et de gérer leurs commandes. Les transporteurs disposent d'un tableau de bord dédié et les administrateurs d'un panel complet de gestion.
 
 ---
 
@@ -9,43 +16,56 @@ Projet ISI M1 GL 2025-2026.
 
 | Couche | Technologies |
 |---|---|
-| **Frontend** | React 18, TypeScript, Vite, Tailwind CSS, React Router v6 |
+| **Frontend** | React 18, TypeScript, Vite, Tailwind CSS, React Router v6, TanStack Query |
 | **Backend** | Node.js, Express, TypeScript, Prisma ORM |
 | **Base de données** | PostgreSQL 16 |
-| **Auth** | JWT (jsonwebtoken + bcryptjs) |
-| **Validation** | Zod |
-| **Sécurité** | Helmet, express-rate-limit |
+| **Auth** | JWT access token (15 min) + Refresh token (30 j, rotation, stockage haché) |
+| **Validation** | Zod (backend + frontend) |
+| **Sécurité** | Helmet, express-rate-limit, CORS |
 | **Logs** | Winston, Morgan |
-| **Tests** | Jest, ts-jest |
+| **Tests** | Jest, ts-jest (21 tests) |
+| **Docs API** | Swagger UI (`/api/docs`) |
+| **Cartographie** | React Leaflet (suivi GPS) |
+| **Graphiques** | Recharts (dashboards) |
 | **Docker** | Docker Compose (postgres + backend + frontend/nginx) |
+| **CI/CD** | GitLab CI (lint → test → build → deploy) |
 
 ---
 
-## Architecture
+## Architecture du projet
 
 ```
 examen/
-├── frontend/          React + Vite
-│   ├── src/
-│   │   ├── contexts/  AuthContext, DataContext
-│   │   ├── pages/     Home, Transporters, Orders, Appointments, Tracking, Profile…
-│   │   ├── services/  api.ts (fetch wrapper)
-│   │   ├── schemas/   Zod
-│   │   └── types/     index.ts
-│   └── nginx.conf
-│
-├── backend/           Express + Prisma
-│   ├── prisma/        schema.prisma, seed.ts, migrations/
+├── frontend/                   React + Vite
 │   └── src/
-│       ├── config/    env.ts (validation), prisma.ts
-│       ├── errors/    AppError (hiérarchie)
-│       ├── middleware/ auth, validate, errorHandler
-│       ├── schemas/   Zod (auth, order, appointment, destination)
-│       ├── services/  AuthService, OrderService, TransporterService…
-│       ├── routes/    thin controllers
-│       └── __tests__/ Jest unit tests
+│       ├── features/           Modules fonctionnels
+│       │   ├── admin/          Panel administrateur
+│       │   ├── auth/           Connexion / inscription
+│       │   ├── client/         Espace client (commandes, suivi)
+│       │   ├── transporter/    Tableau de bord transporteur
+│       │   ├── dmt/            DMT (destinations, mobilité, tarifs)
+│       │   └── public/         Pages publiques
+│       ├── shared/             Composants, hooks et services réutilisables
+│       ├── contexts/           AuthContext (gestion session)
+│       └── types/              Types TypeScript partagés
 │
-└── docker-compose.yml
+├── backend/                    Express + Prisma
+│   ├── prisma/
+│   │   ├── schema.prisma       Modèles de données
+│   │   ├── seed.ts             Données initiales
+│   │   └── migrations/         Historique des migrations
+│   └── src/
+│       ├── config/             Connexion DB, variables d'env
+│       ├── errors/             Hiérarchie AppError
+│       ├── middleware/         Auth JWT, validation Zod, gestion erreurs
+│       ├── schemas/            Schémas Zod
+│       ├── services/           Logique métier
+│       ├── routes/             Contrôleurs (thin controllers)
+│       ├── swagger.ts          Définition OpenAPI
+│       └── __tests__/          Tests Jest
+│
+├── docker-compose.yml
+└── .gitlab-ci.yml
 ```
 
 ---
@@ -53,6 +73,7 @@ examen/
 ## Démarrage rapide (développement)
 
 ### Prérequis
+
 - Node.js ≥ 20
 - PostgreSQL 16
 - npm
@@ -62,10 +83,19 @@ examen/
 ```bash
 cd backend
 npm install
-# Configurer .env (voir .env.example)
-npx prisma migrate dev --name init   # crée les tables
-npx prisma db seed                   # insère les données de base
-npm run dev                          # http://localhost:5000
+
+# Copier et configurer les variables d'environnement
+cp .env.example .env
+
+# Créer les tables et appliquer les migrations
+npx prisma migrate dev
+
+# Insérer les données de départ (admin, transporteurs, destinations)
+npm run db:seed
+
+# Lancer le serveur de développement
+npm run dev        # http://localhost:5000
+                   # Swagger UI : http://localhost:5000/api/docs
 ```
 
 ### 2 — Frontend
@@ -73,7 +103,7 @@ npm run dev                          # http://localhost:5000
 ```bash
 cd frontend
 npm install
-npm run dev                          # http://localhost:5173
+npm run dev        # http://localhost:5173
 ```
 
 ---
@@ -81,71 +111,118 @@ npm run dev                          # http://localhost:5173
 ## Démarrage avec Docker
 
 ```bash
-# À la racine du projet
-cp backend/.env.example backend/.env   # ajuster les variables
+# Copier et ajuster les variables
+cp backend/.env.example backend/.env
 
+# Lancer tous les services
 docker compose up --build
 ```
 
-| Service   | URL                   |
-|-----------|-----------------------|
-| Frontend  | http://localhost      |
-| API       | http://localhost:5000 |
-| Postgres  | localhost:5432        |
+| Service   | URL                        |
+|-----------|----------------------------|
+| Frontend  | http://localhost           |
+| API       | http://localhost:5000      |
+| Swagger   | http://localhost:5000/api/docs |
+| PostgreSQL | localhost:5432            |
 
 ---
 
-## Variables d'environnement backend
+## Variables d'environnement
 
-| Variable | Description | Défaut |
+Créer `backend/.env` à partir de `backend/.env.example` :
+
+| Variable | Description | Valeur par défaut |
 |---|---|---|
-| `NODE_ENV` | Environnement (`development`/`production`) | `development` |
-| `PORT` | Port du serveur | `5000` |
-| `DATABASE_URL` | URL PostgreSQL | — |
-| `JWT_SECRET` | Clé secrète JWT (≥ 16 chars) | — |
-| `JWT_EXPIRES_IN` | Durée du token (ex: `7d`) | `7d` |
+| `NODE_ENV` | Environnement (`development` / `production`) | `development` |
+| `PORT` | Port du serveur Express | `5000` |
+| `DATABASE_URL` | URL de connexion PostgreSQL | — |
+| `JWT_SECRET` | Clé secrète access token (≥ 32 chars) | — |
+| `JWT_EXPIRES_IN` | Durée de l'access token | `15m` |
+| `REFRESH_TOKEN_SECRET` | Clé secrète refresh token (≥ 32 chars) | — |
+| `REFRESH_TOKEN_EXPIRES_IN` | Durée du refresh token | `30d` |
 | `CLIENT_URL` | URL CORS autorisée | `http://localhost:5173` |
+
+---
+
+## Compte administrateur par défaut
+
+Après `npm run db:seed` :
+
+| Champ | Valeur |
+|---|---|
+| Email | `admin@transportgp.sn` |
+| Mot de passe | `Admin2024!` |
 
 ---
 
 ## API — Endpoints principaux
 
-### Auth
+La documentation complète est disponible sur Swagger UI : `GET /api/docs`
+
+### Authentification
+
 | Méthode | Route | Description | Auth |
 |---|---|---|---|
-| POST | `/api/auth/register` | Créer un compte | Non |
-| POST | `/api/auth/login` | Connexion | Non |
-| GET  | `/api/auth/me` | Profil connecté | Oui |
-| PATCH | `/api/auth/profile` | Modifier profil | Oui |
+| `POST` | `/api/auth/register` | Créer un compte | Non |
+| `POST` | `/api/auth/login` | Connexion (access + refresh token) | Non |
+| `POST` | `/api/auth/refresh` | Renouveler l'access token | Non |
+| `POST` | `/api/auth/logout` | Révoquer le refresh token | Oui |
+| `GET` | `/api/auth/me` | Profil connecté | Oui |
+| `PATCH` | `/api/auth/profile` | Modifier son profil | Oui |
 
 ### Transporteurs
-| Méthode | Route | Description |
-|---|---|---|
-| GET | `/api/transporters` | Liste (filtres: destination, max_price, available_only, sort_by) |
-| GET | `/api/transporters/:id` | Détail |
+
+| Méthode | Route | Description | Auth |
+|---|---|---|---|
+| `GET` | `/api/transporters` | Liste (filtres : destination, max_price, available_only, sort_by) | Non |
+| `GET` | `/api/transporters/:id` | Détail d'un transporteur | Non |
+| `GET` | `/api/transporters/dashboard` | Tableau de bord transporteur | Oui |
 
 ### Commandes
+
 | Méthode | Route | Description | Auth |
 |---|---|---|---|
-| GET  | `/api/orders?page=1&limit=10` | Mes commandes (paginé) | Oui |
-| GET  | `/api/orders/:id` | Détail + suivi | Non |
-| POST | `/api/orders` | Créer une commande | Oui |
-| PATCH | `/api/orders/:id/status` | Changer statut | Oui |
+| `GET` | `/api/orders` | Mes commandes (paginé) | Oui |
+| `GET` | `/api/orders/:id` | Détail + position GPS | Non |
+| `POST` | `/api/orders` | Créer une commande | Oui |
+| `PATCH` | `/api/orders/:id/status` | Mettre à jour le statut | Oui |
+| `PATCH` | `/api/orders/:id/cancel` | Annuler une commande | Oui |
 
 ### Rendez-vous
+
 | Méthode | Route | Description | Auth |
 |---|---|---|---|
-| GET  | `/api/appointments?page=1&limit=10` | Mes rendez-vous | Oui |
-| POST | `/api/appointments` | Créer un rendez-vous | Oui |
-| PATCH | `/api/appointments/:id/status` | Changer statut | Oui |
+| `GET` | `/api/appointments` | Mes rendez-vous (paginé) | Oui |
+| `POST` | `/api/appointments` | Créer un rendez-vous | Oui |
+| `PATCH` | `/api/appointments/:id/status` | Changer le statut | Oui |
 
 ### Destinations
+
 | Méthode | Route | Description | Auth |
 |---|---|---|---|
-| GET    | `/api/destinations` | Liste actives | Non |
-| POST   | `/api/destinations` | Ajouter | Oui |
-| PATCH  | `/api/destinations/:id` | Modifier | Oui |
-| DELETE | `/api/destinations/:id` | Désactiver (soft delete) | Oui |
+| `GET` | `/api/destinations` | Liste des destinations actives | Non |
+| `POST` | `/api/destinations` | Ajouter une destination | Oui |
+| `PATCH` | `/api/destinations/:id` | Modifier une destination | Oui |
+| `DELETE` | `/api/destinations/:id` | Désactiver (soft delete) | Oui |
+
+### Administration
+
+| Méthode | Route | Description | Auth (Admin) |
+|---|---|---|---|
+| `GET` | `/api/admin/dashboard` | Statistiques globales | Oui |
+| `GET` | `/api/admin/users` | Liste des utilisateurs | Oui |
+| `PATCH` | `/api/admin/users/:id/toggle` | Activer / désactiver un compte | Oui |
+| `GET` | `/api/admin/orders` | Toutes les commandes | Oui |
+| `GET` | `/api/admin/transporters` | Tous les transporteurs | Oui |
+
+---
+
+## Cycle de vie d'une commande
+
+```
+pending → confirmed → picked_up → in_transit → out_for_delivery → delivered
+                                                                 ↘ cancelled
+```
 
 ---
 
@@ -153,24 +230,37 @@ docker compose up --build
 
 ```bash
 cd backend
-npm install
-npm test              # lance tous les tests
-npm run test:coverage # avec rapport de couverture
+npm test              # Lance les 21 tests
+npm run test:coverage # Avec rapport de couverture
 ```
 
-Tests disponibles :
-- `auth.service.test.ts` — register, login, me
-- `order.service.test.ts` — findById, create, updateStatus
-- `transporter.service.test.ts` — findAll (avec filtres), findById
+Suites de tests :
+- `auth.service.test.ts` — register, login, refresh token, me
+- `order.service.test.ts` — findById, create, updateStatus, cancel
+- `transporter.service.test.ts` — findAll (filtres), findById, dashboard
 
 ---
 
-## Statuts de commande
+## CI/CD GitLab
 
-```
-pending → confirmed → picked_up → in_transit → out_for_delivery → delivered
-                                                                 ↘ cancelled
-```
+Le pipeline `.gitlab-ci.yml` comprend 4 étapes :
+
+| Étape | Commande | Déclencheur |
+|---|---|---|
+| `lint` | `tsc --noEmit` (typecheck) | Tous les pushs |
+| `test` | `jest --passWithNoTests` | Tous les pushs |
+| `build` | `docker build` | Branche `main` |
+| `deploy` | SSH vers staging / prod | Tag `v*` |
+
+---
+
+## Fonctionnalités principales
+
+- **Espace client** : recherche de transporteurs avec filtres, réservation, suivi GPS en temps réel sur carte Leaflet, annulation de commande
+- **Espace transporteur** : tableau de bord avec statistiques (commandes, revenus, avis), liste des courses
+- **Panel admin** : graphiques (Recharts), gestion des utilisateurs / commandes / transporteurs, activation/désactivation de comptes
+- **Authentification sécurisée** : access token courte durée (15 min) + refresh token rotatif (30 j) stocké haché en base
+- **Documentation interactive** : Swagger UI intégré
 
 ---
 
